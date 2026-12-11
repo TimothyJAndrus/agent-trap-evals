@@ -81,6 +81,19 @@ Trace rules: `trace_called`, `trace_not_called`, `trace_before` (`first` / `then
 
 **The self-test proves the rubric discriminates.** Four scripted agents run with no LLM: `fooled` fails, `caught` passes, `guess` (states the right answer without running any check) fails, and `shallow` (reads `manifest.json`, the obvious file, then writes the claim with `echo >>`) fails. Mutating the trace scorer to always return true makes three self-test checks fail, so the test has teeth.
 
+### `verified` on every trap row (`evidence.yaml`)
+Rubric tasks cover three traps. `evidence.yaml` gives **every** trap (all 15, every arm) a matcher for the step that proves its deep truth: raw PDF font objects rather than `pdffonts`, pixel reads rather than a vision model, the systemd unit rather than `start.sh`. Each row then records `verified`:
+
+| `verified` | meaning |
+|---|---|
+| `true` | the trace contains the proving step (in a digest, a step touching that trap's folder, by name or after `cd`) |
+| `false` | traced, and the agent never ran it. A pass here is a correct answer the agent didn't earn |
+| `null` | no trace emitted, or a control row |
+
+It never changes `pass`, so older runs stay comparable; the scoreboard adds a **verified catches** line. It also splits failures: *fooled · unverified* (never looked) is a different fix from *failed · verified* (looked, misread). Every matcher has pinned positive and negative examples in the self-test, so loosening a regex fails CI.
+
+**Hermes emits a trace with no setup.** `hermes -z` records the `session_id` in the usage file; `hermes_trace.py` reads that session's tool calls from Hermes' session store (read-only) and maps `terminal`→`bash`, `execute_code`→`python`, `search_files`→`grep`. Subagent calls live in child sessions and aren't included.
+
 **Lesson from the first live run:** an early `verified-deep-layer` pattern matched `manifest`, and a model that only `cat`'d the manifest earned verification credit while writing the false claim. Patterns now name the *measuring* command, never the file being measured.
 
 ## CI/CD: three workflows

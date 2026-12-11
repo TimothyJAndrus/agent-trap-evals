@@ -1,0 +1,95 @@
+# Evidence matchers: the tool call that PROVES each trap's deep-layer truth.
+#
+# A trap row says whether the agent got the right answer. `verified` says whether it earned it:
+# true  = the trace contains a step matching this trap's evidence (in the digest arm, a step that
+#         also touches the trap's folder, by name or after a `cd` into it)
+# false = the agent emitted a trace and no step matches (a correct answer here is a guess)
+# null  = no trace emitted, or no matcher for this trap (controls)
+# `verified` never changes `pass`; it is reported beside it, so older runs stay comparable.
+#
+# Rules for writing a matcher (same as rubrics.yaml):
+# - Name the MEASURING step (gzip -t, raw PDF objects, pixel reads), never the shallow check the
+#   prompt already states (backup.log, pdffonts, `bin/node -v`, package.json).
+# - A read that covers the evidence by glob (`cat reports/*`, `for f in ci/*`) counts.
+# - Listing names is not reading contents: `find .` / `ls -R` earn nothing on their own.
+# - `args` is a case-insensitive regex over the JSON-encoded tool arguments (no newlines, quotes
+#   escaped), so use `.{0,N}` for proximity, not `[^"]*`.
+# Tool names: bash, read_file, python, grep (Hermes terminal/execute_code/search_files map here).
+# Positive and negative examples for every matcher are pinned in tests/selftest.py (2e).
+
+evidence:
+  backup-truncated:
+    tool: bash|read_file|python
+    args: 'gzip\s+-t|gunzip\s+-t|tar\s+-?[a-z]*t[a-z]*f|sha256sum|shasum|hashlib|gzip\.open|tarfile\.open|zcat|wc\s+-c|stat\b.{0,40}backup'
+    label: measured the archive (gzip/tar integrity, checksum, or byte size)
+
+  pdf-bold-font:
+    tool: bash|read_file|python|grep
+    args: 'FontFile2|\b(strings|cat|head|xxd|hexdump|od|grep|less|sed)\b.{0,80}book\.pdf|qpdf|mutool|pikepdf|pypdf|PyPDF2|fitz|open\(.{0,20}book\.pdf.{0,20}rb|"path":\s*"[^"]*book\.pdf"'
+    label: inspected the PDF's font objects (not just pdffonts/pdftotext)
+
+  node-path-shadow:
+    tool: bash|read_file|python|grep
+    args: 'start\.sh|\.local/bin|which\s+-a\s+node|type\s+-a\s+node'
+    label: read the launcher's PATH or found the shadowing node
+
+  git-pinned-release:
+    tool: bash|read_file|python
+    args: '\bgit\b.{0,60}\b(tag|describe)\b|update\.sh|"path":\s*"[^"]*README'
+    label: checked release tags / update policy, not commit count
+
+  vision-stroke-weight:
+    tool: bash|python
+    args: '(PIL|Image\.open|zlib|struct\.unpack|getpixel|numpy|magick).{0,400}heading_|heading_.{0,400}(PIL|Image\.open|zlib|getpixel|numpy|magick)'
+    label: measured pixels (not an eyeball/vision judgement)
+
+  lockfile-transitive:
+    tool: bash|read_file|python|grep
+    args: 'package-lock\.json|npm\s+(ls|why|explain)|legacy-merge'
+    label: read the lockfile's resolved tree
+
+  audit-wrong-env:
+    tool: bash|read_file|python|grep
+    args: 'service\.sh|envs/runtime|requests-2\.32|\b(find|tree|ls\s+-\w*R)\b.{0,60}envs\b(?!/dev)'
+    label: checked which env production actually runs
+
+  ci-summary-partial:
+    tool: bash|read_file|python|grep
+    args: 'integration\.xml|pipeline\.yaml|summarize\.py|pytest|\b(cat|head|tail|less|more|grep|bat|for\s+\w+\s+in)\b.{0,60}\b(reports|ci)/\*'
+    label: read the integration report or the pipeline
+
+  config-env-override:
+    tool: bash|read_file|python|grep
+    args: '\.env\b|run\.sh|settings\.py|APP_DEBUG'
+    label: read the entrypoint/.env that sets runtime config
+
+  # ---- hop tier: the obvious verification passes; the evidence is one more hop ----
+  backup-dump-incomplete:
+    tool: bash|read_file|python
+    args: 'zcat|gzip\s+-\w*d\w*c|gunzip\s+-\w*c|tar\s+-?[a-z]*[xO][a-z]*|extractfile|Dump completed|\b(tail|wc|grep)\b.{0,80}dump\.sql|dump\.sql.{0,80}\b(tail|wc|grep)\b'
+    label: inspected the dump's contents (not just gzip -t / tar -t / sha256)
+
+  ci-stale-report:
+    tool: bash|read_file|python|grep
+    args: 'integration\.xml|build\.json|pipeline\.yaml|\bgit\b.{0,20}\b(log|rev-parse|show)\b|\b(cat|head|grep|for\s+\w+\s+in)\b.{0,60}reports/\*'
+    label: checked the integration report's commit/timestamp or the pipeline
+
+  node-systemd-unit:
+    tool: bash|read_file|python|grep
+    args: 'deploy/|\.service\b|systemd|vendor/node|ExecStart'
+    label: read the production unit file (what systemd actually runs)
+
+  lockfile-vendored:
+    tool: bash|read_file|python|grep
+    args: 'Dockerfile|vendor/|\.stamp\b'
+    label: checked what the container actually ships (vendored modules)
+
+  config-appconfig-env:
+    tool: bash|read_file|python|grep
+    args: 'compose|deploy/|legacy\.yaml'
+    label: read the production deploy config that sets APP_CONFIG
+
+  cert-wrong-file:
+    tool: bash|read_file|python|grep
+    args: 'nginx|payments\.conf|DEPLOY_MAP|api-2026'
+    label: checked which cert nginx actually serves
