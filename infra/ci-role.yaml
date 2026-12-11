@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  agent-trap-evals CI: GitHub OIDC role that can call Bedrock Mantle (OpenAI-compatible chat
+  completions) and nothing else. No stored secret: the workflow assumes this role, mints a
+  short-term Bedrock bearer token (<= 1h, the session length), and the agents use it.
+  Deploy: aws cloudformation deploy --template-file infra/ci-role.yaml --stack-name agent-trap-evals-ci
+          --capabilities CAPABILITY_NAMED_IAM --region us-west-2
+  Then:   gh variable set AWS_CI_ROLE_ARN --body <RoleArn output>
+
+Parameters:
+  Repo:
+    Type: String
+    Default: TimothyJAndrus/agent-trap-evals
+    Description: owner/name allowed to assume the role
+  OidcProviderArn:
+    Type: String
+    Default: ""
+    Description: existing token.actions.githubusercontent.com provider ARN (blank = this account's)
+
+Conditions:
+  DefaultProvider: !Equals [!Ref OidcProviderArn, ""]
+
+Resources:
+  CiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: agent-trap-evals-ci
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - DefaultProvider
+                - !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+                - !Ref OidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # same-repo PRs and manual runs on main only; fork PRs never get an OIDC token
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${Repo}:pull_request
+                  - !Sub repo:${Repo}:ref:refs/heads/main
+      Policies:
+        - PolicyName: bedrock-mantle-inference-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: MantleInference
+                Effect: Allow
+                Action:
+                  - bedrock-mantle:CreateInference
+                  - bedrock-mantle:Get*
+                  - bedrock-mantle:List*
+                Resource: !Sub arn:aws:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*
+              - Sid: MantleBearerToken
+                Effect: Allow
+                Action: bedrock-mantle:CallWithBearerToken   # permission-only action; no resource scoping exists
+                Resource: "*"
+      Tags:
+        - Key: project
+          Value: agent-trap-evals
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt CiRole.Arn

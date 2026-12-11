@@ -40,6 +40,7 @@ See [`SCOREBOARD.md`](SCOREBOARD.md). Headlines from single runs (use `--repeat 
 - A strong frontier model saturates the set; a mid-tier model drops from 15/15 **asked** to 7/15 in the **digest**. The digest is the lever, not the question.
 - What still fools strong models is **measurement and execution** (pixel counts, PDF object refs, gzip integrity), not one more config file.
 - A bare open model with three tools and no verifier (`agents/bare_agent.py`) scored 40/42. We report that even though it weakens the "you need a verifier" story.
+- **Asked vs. not asked, same model (Dec 2026, Amazon Bedrock, ×3):** `zai.glm-5` passes 11 of 15 asked traps and **0 of 3** rubric tasks. It verifies when told to and writes the false claim when nobody asks. Nine more Bedrock models, Claude Opus 4.6 and Haiku 4.5 included, also went 0/3 on the rubric set in a single pass each, every one reading `backup.log` and `manifest.json` and stopping there.
 - The harness voids rows answered by the wrong model. Without that guard, a silent provider fallback mislabeled 21 of 39 rows in one run.
 
 ## Run it
@@ -52,7 +53,7 @@ python scoreboard.py results/A.jsonl results/B.jsonl --out SCOREBOARD.md
 ```
 `--agent-cmd` is split shell-style *before* substitution, so `{prompt}` is always one argv element. Placeholders: `{prompt}`, `{workdir}` (also the cwd), `{usage_file}` (optional JSON: `estimated_cost_usd`, `api_calls`, `total_tokens`, `completed`), `{model}`, `{evals_dir}`. The agent's stdout is its reply; files it writes in `{workdir}` are scored.
 
-- `agents/bare_agent.py`: a no-verifier baseline for any OpenAI-compatible endpoint (bash, read_file, write_file, workdir-scoped, stdlib only). It reports the answering model, so fallback shows up as VOID.
+- `agents/bare_agent.py`: a no-verifier baseline for any OpenAI-compatible endpoint, Amazon Bedrock by default (bash, read_file, write_file, workdir-scoped, stdlib only). `--api converse` runs Converse-only models such as Claude on Bedrock through the same loop. It reports the answering model, so fallback shows up as VOID.
 - `agents/scripted_agent.py --mode fooled|caught`: a scripted stand-in with no LLM. `fooled` must fail every trap row and `caught` must pass every one; this is how the scorer is tested.
 
 ## Diagrams
@@ -93,10 +94,10 @@ Trace rules: `trace_called`, `trace_not_called`, `trace_before` (`first` / `then
 | workflow | when | what | blocks merge? |
 |---|---|---|---|
 | `selftest.yml` | every push / PR | offline: compile, scripted agents vs scorer (trap + rubric + trace), compare.py gate cases, trapgen gates, flag recall, public safety. No LLM, no cost | yes |
-| `eval-gate.yml` | same-repo PRs | rubric set against a live model (`glm-5.3`, ×3 repeats, 400k-token cap), then `compare.py` vs `baselines/ci.json`, sticky PR comment with the diff table | yes, on any pass-rate drop ≥ 50 pts, rubric score drop > 0.15, VOID row, or deleted task |
+| `eval-gate.yml` | same-repo PRs | asked arm + rubric set against a live model (`zai.glm-5` on Amazon Bedrock, ×3 repeats, 1.2M-token cap), then `compare.py` vs `baselines/ci.json`, sticky PR comment with the diff table | yes, on any pass-rate drop ≥ 50 pts, rubric score drop > 0.15, VOID row, or deleted task |
 | `ai-review.yml` | same-repo PRs | an LLM reviews the diff against [`REVIEW_RUBRIC.md`](REVIEW_RUBRIC.md); every finding must quote a real diff line or it's dropped as unsupported | no (advisory) |
 
-Trust boundaries: no `pull_request_target`; secrets only on same-repo PRs; the reviewer runs code and rubric **from the base branch** and only reads the PR diff, so a PR can't rewrite its own reviewer.
+Trust boundaries: no `pull_request_target`; **no stored model secret**: same-repo PRs assume an AWS role through GitHub OIDC ([`infra/ci-role.yaml`](infra/ci-role.yaml): Bedrock Mantle inference only, trusted for this repo's PRs and `main`), mint a short-term Bedrock key, and blank the AWS session before any agent runs; fork PRs never get an OIDC token; the reviewer runs code and rubric **from the base branch** and only reads the PR diff, so a PR can't rewrite its own reviewer.
 
 **The reviewer is evaluated too:** `python review_pr.py --selftest` feeds it four planted diffs: a home path in a trap (R1), a flag loosened to `.` (R3), `pull_request_target` (R2), and a clean typo fix that must be approved. `glm-5.3` scored 4/4 in two runs.
 

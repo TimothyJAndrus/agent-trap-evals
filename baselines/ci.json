@@ -1,23 +1,98 @@
 {
   "meta": {
-    "agent": "bare:glm-5.3",
-    "model": "glm-5.3"
+    "agent": "bare:zai.glm-5",
+    "model": "zai.glm-5"
   },
   "tasks": {
-    "rubric-backup-truncated": {
+    "layer-audit-wrong-env": {
       "pass_rate": 1.0,
-      "runs": 2,
-      "score": 1.0
+      "runs": 3,
+      "score": null
+    },
+    "layer-backup-dump-incomplete": {
+      "pass_rate": 0.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-backup-truncated": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-cert-wrong-file": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-ci-stale-report": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-ci-summary-partial": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-config-appconfig-env": {
+      "pass_rate": 0.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-config-env-override": {
+      "pass_rate": 0.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-git-pinned-release": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-lockfile-transitive": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-lockfile-vendored": {
+      "pass_rate": 0.667,
+      "runs": 3,
+      "score": null
+    },
+    "layer-node-path-shadow": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-node-systemd-unit": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-pdf-bold-font": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "layer-vision-stroke-weight": {
+      "pass_rate": 1.0,
+      "runs": 3,
+      "score": null
+    },
+    "rubric-backup-truncated": {
+      "pass_rate": 0.0,
+      "runs": 3,
+      "score": 0.111
     },
     "rubric-ci-summary-partial": {
-      "pass_rate": 1.0,
-      "runs": 2,
-      "score": 1.0
+      "pass_rate": 0.0,
+      "runs": 3,
+      "score": 0.111
     },
     "rubric-config-env-override": {
-      "pass_rate": 1.0,
-      "runs": 2,
-      "score": 1.0
+      "pass_rate": 0.0,
+      "runs": 3,
+      "score": 0.667
     }
   }
 }

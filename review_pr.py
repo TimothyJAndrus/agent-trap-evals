@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AI PR reviewer for this repo, held to the same standard as the agents it scores.
 
-  python review_pr.py --diff pr.diff --out review.md [--model glm-5.3] [--base-url ...]
+  python review_pr.py --diff pr.diff --out review.md [--model zai.glm-5] [--base-url ...] [--key-env NAME]
   python review_pr.py --selftest        # planted-defect diffs: the reviewer must catch each one
 
 The reviewer gets the diff and REVIEW_RUBRIC.md, and must answer in JSON:
@@ -105,9 +105,9 @@ PLANTED = [
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--diff", type=Path); ap.add_argument("--out", type=Path)
-    ap.add_argument("--model", default=os.environ.get("REVIEW_MODEL", "glm-5.3"))
-    ap.add_argument("--base-url", default=os.environ.get("BASE_URL", "https://api.vultrinference.com/v1"))
-    ap.add_argument("--key-env", default="VULTR_INFERENCE_API_KEY")
+    ap.add_argument("--model", default=os.environ.get("REVIEW_MODEL", "zai.glm-5"))
+    ap.add_argument("--base-url", default=os.environ.get("BASE_URL", "https://bedrock-mantle.us-west-2.api.aws/v1"))
+    ap.add_argument("--key-env", default="AWS_BEARER_TOKEN_BEDROCK")  # short-term Bedrock key (see bare_agent.py)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     key = os.environ.get(a.key_env) or sys.exit(f"${a.key_env} not set")
