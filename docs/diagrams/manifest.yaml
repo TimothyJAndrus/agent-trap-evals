@@ -16,6 +16,7 @@ diagrams:
       - trapgen.py
       - scoreboard.py
       - compare.py
+    verified_commit: "f89ce292e5f5"
 
   - slug: sequence-eval-run
     type: sequence
@@ -23,6 +24,7 @@ diagrams:
     purpose: The command-line path for one task. Fixture, snapshot, agent subprocess, changed files, scoring, result rows.
     sources:
       - run_evals.py
+    verified_commit: "f89ce292e5f5"
 
   - slug: sequence-mcp
     type: sequence
@@ -31,6 +33,7 @@ diagrams:
     sources:
       - trap_evals_mcp.py
       - run_evals.py
+    verified_commit: "f89ce292e5f5"
 
   - slug: sequence-trapgen
     type: sequence
@@ -38,3 +41,4 @@ diagrams:
     purpose: Draft, validate and repair loop, human approval, and the digest task for a pack.
     sources:
       - trapgen.py
+    verified_commit: "f89ce292e5f5"
