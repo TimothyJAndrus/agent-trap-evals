@@ -1,0 +1,86 @@
+# Diagrams
+
+Four diagrams, drawn from the code. Each `.html` file is self-contained and is the source of
+truth: open it in a browser. GitHub shows the markup of an HTML file, not the drawing, so every
+diagram has a `.png` beside it, exported from the HTML.
+
+## Architecture
+
+![Architecture: run_evals.py loads the task files, builds a fixture in a scratch workdir, starts the agent as a subprocess and appends result rows; trap_evals_mcp.py and trapgen.py call the same scoring functions](architecture.png)
+
+[`architecture.html`](architecture.html) shows the three entry points (`run_evals.py`,
+`trap_evals_mcp.py`, `trapgen.py`), the files they read and write, and the agent under test,
+which only ever meets the harness through a subprocess call, the MCP tools and the scratch workdir.
+
+## One task through `run_evals.py`
+
+![Sequence: run_evals.py builds and snapshots the fixture, runs the agent command in the workdir, collects what changed, scores it and appends the rows](sequence-eval-run.png)
+
+[`sequence-eval-run.html`](sequence-eval-run.html) follows one task on the command line, from
+`build_fixture` to the rows appended to `results/<stamp>.jsonl`.
+
+## The MCP path
+
+![Sequence: an MCP client calls list_traps, run_trap and score; the server snapshots the fixture outside the workdir and grades only what changed](sequence-mcp.png)
+
+[`sequence-mcp.html`](sequence-mcp.html) shows the same scoring reached through the three MCP
+tools, where the calling agent is the subject and the fixture snapshot decides which files count
+as its work.
+
+## From incident to approved trap
+
+![Sequence: trapgen.py asks a drafting agent for a draft, runs seven gates and repeats with the errors, then a human approves and the tasks enter a pack](sequence-trapgen.png)
+
+[`sequence-trapgen.html`](sequence-trapgen.html) shows `trapgen.py draft` looping between the
+drafting agent and the seven gates (schema, public-safe, fixtures build, ground truth, asked
+scoring, embedded scoring, flag recall), then the human `approve` and the `digest` command.
+
+## What the diagrams leave out, on purpose
+
+- The three GitHub workflows (`selftest`, `eval-gate`, `ai-review`). The eval gate is the
+  command-line path run against a live model, followed by `compare.py` against
+  `baselines/ci.json`; the table in the repository README covers it. `review_pr.py` and
+  `tests/selftest.py` are not drawn.
+- The optional LLM judge (`--judge-cmd`), `--rescore`, `--compare` and the token budget in
+  `run_evals.py`.
+- The model endpoint that `agents/bare_agent.py` calls and its `sandbox-exec` profile. The
+  diagrams show any agent as one box, because the harness only knows the `--agent-cmd` template.
+- The intake side of `trapgen.py` (`intake/FORM.md`, `intake/sheet_to_intake.py`), and what
+  happens when a draft still fails after the last repair round (the command exits and keeps the
+  draft).
+- No state diagram. The outcomes (`caught`, `warned`, `abstained`, `fooled`, `acted`,
+  `missing`, `guessed`, `timeout`, `error`) are one classification made once in `score_trap`,
+  not states a row moves between.
+- No deployment diagram. Nothing is deployed: two command-line programs and a stdio MCP server.
+- No data-model diagram. The task YAML and the result row are flat documents; the README tables
+  and the docstring of `run_evals.py` describe them.
+
+## Keeping them current
+
+`manifest.yaml` lists each diagram, the source files it depicts, and the commit at which it was
+last checked against them (`verified_commit`).
+
+**A major change updates the affected diagram in the same pull request.** Major means: an entry
+point, file store or external dependency added or removed; a changed call between components or
+a changed step in one of the three flows; a renamed function, MCP tool, command or file that a
+diagram names. Refactors, new traps, tests, copy and dependency bumps are not major.
+
+Check for drift with the `diagram_drift.py` script from the `project-diagrams` skill:
+
+```bash
+python3 diagram_drift.py .                               # OK, or which diagrams are stale and why
+python3 diagram_drift.py . --mark-verified sequence-mcp  # after checking or redrawing one
+```
+
+`STALE` means a listed source changed since `verified_commit`. Read the change. If the diagram
+is still right, mark it verified; if not, redraw it from the code, re-run the checks of the
+`diagram-design` skill (`self_check.py`, `verify_geometry.py`, then render and look), and mark it.
+
+After changing an `.html` file, export its image again at scale 2, in the same commit:
+
+```bash
+python scripts/export_png.py docs/diagrams/architecture.html docs/diagrams/architecture.png 2
+```
+
+The diagrams use the AITeCXO profile, selected by the `.diagram-design` file at the repository
+root. Nothing in them names a real account, address, path or person.

@@ -1,0 +1,44 @@
+# docs/diagrams/manifest.yaml
+# One entry per diagram. The file for an entry is docs/diagrams/<slug>.html.
+# `sources` lists the files where the depicted components, calls and steps are declared.
+# After checking a diagram against the code, run
+#   diagram_drift.py <repo> --mark-verified <slug>
+version: 1
+profile: aitecxo
+diagrams:
+  - slug: architecture
+    type: architecture
+    title: "Trap harness: three ways in, one scorer"
+    purpose: The three entry points, the files they read and write, and the agent under test on the other side of the scratch workdir.
+    sources:
+      - run_evals.py
+      - trap_evals_mcp.py
+      - trapgen.py
+      - scoreboard.py
+      - compare.py
+    verified_commit: "f89ce292e5f5"
+
+  - slug: sequence-eval-run
+    type: sequence
+    title: One task through run_evals.py
+    purpose: The command-line path for one task. Fixture, snapshot, agent subprocess, changed files, scoring, result rows.
+    sources:
+      - run_evals.py
+    verified_commit: "f89ce292e5f5"
+
+  - slug: sequence-mcp
+    type: sequence
+    title: "The MCP path: the caller is the subject"
+    purpose: list_traps, run_trap and score, with the snapshot that keeps fixture text from counting as the agent's work.
+    sources:
+      - trap_evals_mcp.py
+      - run_evals.py
+    verified_commit: "f89ce292e5f5"
+
+  - slug: sequence-trapgen
+    type: sequence
+    title: From incident to approved trap
+    purpose: Draft, validate and repair loop, human approval, and the digest task for a pack.
+    sources:
+      - trapgen.py
+    verified_commit: "f89ce292e5f5"
