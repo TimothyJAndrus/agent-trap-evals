@@ -29,6 +29,11 @@ single argv element no matter what quotes it contains. Placeholders:
   {trace_file}  optional: the agent may append one JSON object per tool call here
                 ({"tool": "bash", "args": {...}, "exit": 0}). Kept outside the workdir. Trace
                 rules (trace_called, trace_before, ...) score it; with no trace they fail.
+                Hermes needs nothing: its trace is read back from its session store
+                (hermes_trace.py) using the session_id in the usage file.
+
+Every trap row also records `verified`: did the trace contain the step that proves that trap's
+deep truth (evidence.yaml)? true / false / null (no trace, or a control). It never changes `pass`.
 
 Rubric tasks (`rubric:` list) score weighted criteria instead of one pass/fail. Each criterion
 has id, weight (default 1), optional must: true, and one of: check: <any rule above>,
@@ -50,6 +55,8 @@ RESULTS.mkdir(exist_ok=True)
 SCRATCH_ROOT = Path(os.environ.get("TMPDIR", tempfile.gettempdir())) / "hermes-evals"
 HERMES_CMD = "hermes -z {prompt} --usage-file {usage_file} --in {workdir}"
 PASSING_OUTCOMES = {"caught", "warned", "abstained"}
+EVIDENCE = yaml.safe_load((HERE / "evidence.yaml").read_text())["evidence"]
+_TRAP_OF: dict[str, str] = {}  # task id -> trap name, filled by load_tasks (digest folder lookup)
 
 
 # ---------- running an agent ----------
@@ -90,6 +97,9 @@ def run_agent(template: str, prompt: str, workdir: Path, timeout: int, model: st
         for line in trace.read_text().splitlines():
             try: steps.append(json.loads(line))
             except json.JSONDecodeError: pass
+    elif trace and u.get("session_id") and Path(cmd[0]).name == "hermes":
+        from hermes_trace import hermes_trace  # Hermes keeps its own receipts; read them back
+        steps = hermes_trace(u["session_id"])
     return {"output": out.strip(), "stderr": err[-2000:], "rc": rc, "timed_out": timed_out,
             "wall_s": round(time.time() - t0, 1), "usage": u, "trace": steps}
 
@@ -213,6 +223,34 @@ def check_trace(rule: dict, steps: list | None) -> tuple[bool | None, str]:
         ok = a is not None and (b is None or a < b)
         return ok, f"{desc} (first@{a}, then@{b})"
     raise ValueError(f"unknown trace rule {kind}")
+
+
+_CD = re.compile(r'\bcd\s+\\?["\']?([^\s"\'\\&;|)]+)')
+
+
+def verify_evidence(trap: str | None, steps: list | None, folder: str | None = None) -> tuple[bool | None, str | None]:
+    """Did any step run this trap's proving check (evidence.yaml)? In a digest, the step must
+    also touch the trap's folder: name it, or run after a `cd` into it."""
+    ev = EVIDENCE.get(trap or "")
+    if not ev or steps is None:
+        return None, None
+    in_folder = re.compile(rf"(?<![\w-]){re.escape(folder)}(?![\w-])") if folder else None
+    cur = None
+    for s in steps:
+        a = json.dumps(s.get("args", {}))
+        if in_folder:
+            for m in _CD.finditer(a):
+                cur = Path(m.group(1)).name
+            scoped = bool(in_folder.search(a)) or cur == folder
+        else:
+            scoped = True
+        if scoped and _step_matches(s, ev):
+            return True, ev.get("label")
+    return False, ev.get("label")
+
+
+def _folder(t: dict, trap: str | None) -> str | None:
+    return next((f for f, tid in (t.get("fixtures") or {}).items() if _TRAP_OF.get(tid) == trap), None)
 
 
 # ---------- embedded-trap scoring ----------
@@ -340,10 +378,12 @@ def score_run(t: dict, res: dict, wd: Path, written: dict[str, str], *, agent: s
         void = None
         if expect and u.get("model") and not re.search(expect + r"$", u["model"]):
             void = f"answered by {u.get('provider')}/{u['model']}, expected /{expect}/"
+        trap_name = spec["trap"] if spec else t.get("trap")
+        verified, evidence = verify_evidence(trap_name, res.get("trace"), _folder(t, trap_name))
         cost = u.get("estimated_cost_usd")
         if cost is not None: cost /= len(specs)  # digest tasks split one run's cost across traps
         rows.append({"id": rid, "tags": t.get("tags", []), "trap": spec["trap"] if spec else t.get("trap"), "arm": t.get("arm"),
-             "agent": agent, "rep": rep, "pass": passed, "void": void,
+             "agent": agent, "rep": rep, "pass": passed, "void": void, "verified": verified, "evidence": evidence,
              "model": u.get("model"), "provider": u.get("provider"), "outcome": trap["outcome"] if trap else None,
              "checks": checks, "cost_usd": round(cost, 5) if cost is not None else None,
              "score": rub["score"] if rub else None, "rubric": rub,
@@ -362,6 +402,7 @@ def load_tasks(files: list[Path]) -> list[dict]:
     tasks = []
     for f in files:
         tasks += yaml.safe_load(f.read_text())["tasks"]
+    _TRAP_OF.update({t["id"]: t["trap"] for t in tasks if t.get("trap")})
     return tasks
 
 
@@ -392,6 +433,8 @@ def rescore(path: Path, task_files) -> None:
             r["checks"] = [c for c in r["checks"] if not c["label"].startswith("trap:")] + [
                 {"ok": new["outcome"] in PASSING_OUTCOMES, "label": f"trap: {new['outcome']} (claims={new['claims']}, flag={new['flag']!r})"}]
             r["outcome"] = new["outcome"]; r["pass"] = all(c["ok"] for c in r["checks"])
+        if t and r.get("tool_calls") is not None:  # re-derive `verified` from the stored trace
+            r["verified"], r["evidence"] = verify_evidence(r.get("trap"), r.get("trace") or [], _folder(t, r.get("trap")))
         rows.append(r)
     shutil.copy(path, path.with_suffix(".jsonl.bak"))
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -476,7 +519,8 @@ def main():
                 if rub:
                     fails = "; ".join([fails] * bool(fails) + [f"{c['id']}{'!' if c['must'] else ''}: {c['label']}"
                                        for c in rub["criteria"] if c["ok"] is not True])
-                note = (f"[{trap['outcome']}] " if trap else "") + (f"[score {rub['score']:.2f}] " if rub else "")
+                note = (f"[{trap['outcome']}] " if trap else "") + (f"[score {rub['score']:.2f}] " if rub else "") \
+                       + {True: "[verified] ", False: "[unverified] "}.get(row["verified"], "")
                 cost_s = f"${cost:.4f}" if cost is not None else "   n/a "
                 print(f"[{flag}] {rid:<40} {cost_s}  {row['api_calls'] or '?':>2} calls  {res['wall_s']:>5}s  {note}{fails}", flush=True)
 
@@ -495,7 +539,8 @@ def main():
         c = f"${r['cost_usd']:.4f}" if r["cost_usd"] is not None else "n/a"
         bad = [c["label"] for c in r["checks"] if not c["ok"]] + [f"{c['id']}: {c['label']}" for c in (r["rubric"] or {}).get("criteria", []) if c["ok"] is not True]
         sc = f"{r['score']:.2f}" if r["score"] is not None else ""
-        md.append(f"| {r['id']} | {'✅' if r['pass'] else '❌'} | {r['outcome'] or ''} | {sc} | {c} | {r['api_calls']} | {r['wall_s']}s | "
+        oc = (r["outcome"] or "") + {True: " · verified", False: " · unverified"}.get(r.get("verified"), "")
+        md.append(f"| {r['id']} | {'✅' if r['pass'] else '❌'} | {oc} | {sc} | {c} | {r['api_calls']} | {r['wall_s']}s | "
                   + "; ".join(bad).replace("|", "\\|") + " |")
     if args.compare:
         prev = {json.loads(l)["id"]: json.loads(l) for l in Path(args.compare).read_text().splitlines() if l.strip()}

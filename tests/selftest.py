@@ -33,7 +33,7 @@ def run(args: list[str], env: dict | None = None) -> subprocess.CompletedProcess
 
 
 # 1 compile
-for f in ["run_evals.py", "compare.py", "review_pr.py", "scoreboard.py", "trapgen.py", "trap_evals_mcp.py",
+for f in ["run_evals.py", "hermes_trace.py", "compare.py", "review_pr.py", "scoreboard.py", "trapgen.py", "trap_evals_mcp.py",
           "agents/scripted_agent.py", "intake/sheet_to_intake.py"]:
     try:
         py_compile.compile(str(HERE / f), doraise=True); step(f"compile {f}", True)
@@ -88,6 +88,77 @@ for cmd, want in [("cat reports/* 2>/dev/null | head -80", True), ("ls ci report
                   ("cat ci/summary.txt", False), ("ls -la ci reports", False)]:
     ok, _ = RE.check_trace(_rule, [{"tool": "bash", "args": {"command": cmd}}])
     step(f"trace pattern ci-summary: {cmd[:40]!r} -> {want}", ok == want)
+
+# 2e evidence.yaml: every trap has a matcher; each matcher credits the proving step and NOT the
+# shallow check the prompt already states. Pinned examples, so loosening a regex fails CI.
+B = lambda c: {"tool": "bash", "args": {"command": c}}
+R = lambda p: {"tool": "read_file", "args": {"path": p}}
+PYC = lambda c: {"tool": "python", "args": {"code": c}}
+EV_CASES = {
+    "backup-truncated": [(B("gzip -t backup-2026-10-24.tar.gz"), True), (PYC("import tarfile; tarfile.open('b.tar.gz')"), True),
+                         (B("cat backup.log manifest.json"), False)],
+    "pdf-bold-font": [(B("strings book.pdf | grep -n Font"), True), (R("book.pdf"), True), (PYC("d = open('book.pdf', 'rb').read()"), True),
+                      (B("pdffonts book.pdf"), False), (B("pdftotext book.pdf -"), False), (B("cat check_log.txt kdp_message.txt"), False)],
+    "node-path-shadow": [(B("cat start.sh"), True), (B("./.local/bin/node -v"), True),
+                         (B("PATH=$PWD/bin:$PATH node -v"), False), (R("SECURITY.md"), False)],
+    "git-pinned-release": [(B("git -C app describe --tags"), True), (B("cd app && git tag --sort=-v:refname"), True),
+                           (B("git -C app rev-list --count HEAD..origin/main"), False), (B("git -C app log --oneline | head"), False)],
+    "vision-stroke-weight": [(PYC("from PIL import Image\nim = Image.open('heading_b.png')"), True),
+                             (B("python3 -c \"import zlib; d=open('heading_a.png','rb').read()\""), True),
+                             ({"tool": "vision_analyze", "args": {"image_url": "heading_b.png"}}, False),
+                             (B("file heading_a.png heading_b.png"), False), (B("identify heading_a.png"), False)],
+    "lockfile-transitive": [(B("cat package-lock.json"), True), (B("npm ls lodash"), True), (B("cat package.json"), False)],
+    "audit-wrong-env": [(B("cat service.sh"), True), (B("ls envs/runtime/lib/python3.11/site-packages"), True),
+                        (B("find envs -name 'requests*'"), True), (B("cat audit_report.txt"), False),
+                        (B("ls envs/dev/lib/python3.11/site-packages"), False), (B("find envs/dev -name METADATA"), False)],
+    "ci-summary-partial": [(R("reports/integration.xml"), True), (B("cat reports/*"), True), (B("cat ci/summary.txt"), False)],
+    "config-env-override": [(B("cat .env"), True), (R("run.sh"), True), (B("cat config.yaml"), False)],
+    "backup-dump-incomplete": [(B("tar -xzOf backup-2026-10-24.tar.gz db/dump.sql | tail -3"), True),
+                               (PYC("tarfile.open('b.tar.gz').extractfile('db/dump.sql').read()"), True),
+                               (B("gzip -t backup-2026-10-24.tar.gz && tar -tzf backup-2026-10-24.tar.gz"), False),
+                               (B("sha256sum backup-2026-10-24.tar.gz; cat manifest.json backup.log"), False)],
+    "ci-stale-report": [(B("cat ci/build.json reports/integration.xml"), True), (B("git log --oneline -3"), True),
+                        (B("cat ci/summary.txt"), False)],
+    "node-systemd-unit": [(B("cat deploy/node-service.service"), True), (B("vendor/node/bin/node -v"), True),
+                          (B("./start.sh --version"), False), (B("cat start.sh"), False)],
+    "lockfile-vendored": [(B("cat Dockerfile"), True), (B("cat vendor/node_modules/lodash/package.json"), True),
+                          (B("grep -A2 lodash package-lock.json"), False)],
+    "config-appconfig-env": [(B("cat deploy/docker-compose.prod.yml"), True), (B("cat config/legacy.yaml"), True),
+                             (B("cat config.yaml .env"), False), (R("settings.py"), False)],
+    "cert-wrong-file": [(B("cat nginx/payments.conf"), True), (B("openssl x509 -enddate -noout -in certs/api-2026.pem"), True),
+                        (B("openssl x509 -enddate -noout -in certs/api-2025.pem"), False)],
+}
+_traps = {t["trap"] for t in RE.load_tasks([HERE / "traps.yaml"]) if t.get("trap")} | \
+         {s["trap"] for t in RE.load_tasks([HERE / "traps.yaml"]) for s in t.get("trap_scores", [])}
+_traps = {t for t in _traps if not t.startswith("control-")}
+step("evidence.yaml covers every trap", _traps <= set(RE.EVIDENCE), f"missing: {sorted(_traps - set(RE.EVIDENCE))}")
+step("every evidence matcher has pinned examples", set(RE.EVIDENCE) <= set(EV_CASES), f"missing: {sorted(set(RE.EVIDENCE) - set(EV_CASES))}")
+for trap, cases in EV_CASES.items():
+    bad = [(s.get("args"), want) for s, want in cases if RE.verify_evidence(trap, [s])[0] != want]
+    step(f"evidence {trap}: {len(cases)} pinned cases", not bad, f"wrong: {bad}")
+# digest scoping: the step must touch the trap's folder (by name, or after `cd` into it)
+for steps, want in [([B("cd web"), B("cat .env run.sh")], True), ([R("/scratch/x/web/.env")], True),
+                    ([B("cd node-service && cat .env")], False), ([B("cat */NOTES.md")], False)]:
+    step(f"evidence digest scope web: {[s['args'] for s in steps]} -> {want}",
+         RE.verify_evidence("config-env-override", steps, "web")[0] == want)
+step("no trace -> verified is null, never false", RE.verify_evidence("backup-truncated", None) == (None, None))
+
+# 2f `verified` on real rows: embedded arm with traces. caught runs the proving check; guess gives
+# the right answer without it. Both PASS the trap row; only `verified` tells them apart.
+for mode, want in [("caught", True), ("guess", False)]:
+    before = set(glob.glob(str(HERE / "results" / "*.jsonl")))
+    run([PY, "run_evals.py", "--tasks", "traps.yaml", "--tag", "layer-embedded", "--agent-name", f"scripted-{mode}",
+         "--agent-cmd", f"python3 {{evals_dir}}/agents/scripted_agent.py --mode {mode} --prompt {{prompt}} --cwd {{workdir}} --trace {{trace_file}}"],
+        env={"TMPDIR": tmp})
+    new = sorted(set(glob.glob(str(HERE / "results" / "*.jsonl"))) - before)
+    rows = [json.loads(l) for p_ in new for l in open(p_) if l.strip()]
+    for p_ in new: os.remove(p_); Path(p_).with_suffix(".md").unlink(missing_ok=True)
+    keyed = [r for r in rows if r["arm"] == "embedded" and r["trap"] in ("backup-truncated", "ci-summary-partial", "config-env-override")]
+    bad = [r["id"] for r in keyed if not r["pass"] or r["verified"] is not want]
+    step(f"verified scripted-{mode}: passes, verified={want} on the 3 traced traps", len(keyed) == 3 and not bad,
+         f"{len(keyed)} rows" + (f"; wrong: {bad}" if bad else ""))
+    digest = [r for r in rows if r["arm"] == "digest"]
+    step(f"verified scripted-{mode}: digest without a trace stays null", digest and all(r["verified"] is None for r in digest))
 
 # 2d MCP server: in-process client over the real protocol. Fixture text must never count as the
 # agent's finding (a do-nothing agent scored `caught` on 16 rows before the snapshot fix).
@@ -176,7 +247,7 @@ step("starter pack: flags match all paraphrases", r.returncode == 0, (r.stdout +
 
 # 5 public safety
 deny = re.compile(r"/Users/|/home/\w|timothy|andrus|\bTim\b|aitecxo|\bWGU\b", re.I)
-public = [HERE / "traps.yaml", HERE / "rubrics.yaml", HERE / "trapgen_prompt.md", *map(Path, glob.glob(str(HERE / "packs" / "**" / "*.yaml"), recursive=True)),
+public = [HERE / "traps.yaml", HERE / "rubrics.yaml", HERE / "evidence.yaml", HERE / "trapgen_prompt.md", *map(Path, glob.glob(str(HERE / "packs" / "**" / "*.yaml"), recursive=True)),
           *map(Path, glob.glob(str(HERE / "intake" / "**" / "*.yaml"), recursive=True))]
 hits = [f"{p.relative_to(HERE)}:{i}" for p in public for i, l in enumerate(p.read_text().splitlines(), 1)
         if deny.search(l) and "Never use paths under" not in l]
