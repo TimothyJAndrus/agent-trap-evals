@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trap harness: three ways in, one scorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f2f3f5;   /* Mist Ground */
+      --color-ink:     #12151c;   /* Ink */
+      --color-muted:   #4a505e;   /* Slate */
+      --color-accent:  #b8421a;   /* ember-600 */
+      --font-sans:     'Sora', system-ui, sans-serif;
+      --font-serif:    'Sora', system-ui, sans-serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width). This
+       wrapper lets a narrow screen scroll the diagram instead of the page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 960px; display: block; }
+    /* Must come after the svg rule: a media query adds no specificity. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · agent-trap-evals</p>
+    <h1>Trap harness: three ways in, one scorer</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+        <title id="architecture-title">Trap harness: three ways in, one scorer</title>
+        <desc id="architecture-desc">Architecture overview: run_evals.py loads the task files, builds each fixture in a scratch workdir, starts the agent under test as a subprocess and appends result rows that scoreboard.py and compare.py read; trap_evals_mcp.py serves the same tasks to an MCP client over stdio and trapgen.py validates and approves new traps, both by calling the scoring functions of run_evals.py.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a505e"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b8421a"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2d4f8a"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f2f3f5"/>
+
+        <!-- Zones: who is trusted (drawn first) -->
+        <rect x="40" y="48" width="880" height="284" rx="8" fill="rgba(18,21,28,0.02)" stroke="rgba(18,21,28,0.10)" stroke-width="0.8"/>
+        <rect x="56" y="52" width="168" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="140" y="61" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">HARNESS · RUN BY THE OPERATOR</text>
+        <rect x="40" y="376" width="880" height="112" rx="8" fill="rgba(18,21,28,0.02)" stroke="rgba(18,21,28,0.20)" stroke-width="0.8" stroke-dasharray="4,4"/>
+        <rect x="56" y="380" width="264" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="188" y="389" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">AGENT UNDER TEST · WORKS IN THE SCRATCH WORKDIR</text>
+
+        <!-- Connectors (behind nodes) -->
+        <line x1="480" y1="144" x2="480" y2="224" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="744" y1="100" x2="560" y2="100" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M744,124 H632 Q624,124 624,132 V236 Q624,244 616,244 H568" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="744" y1="284" x2="568" y2="284" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="392" y1="264" x2="216" y2="264" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="136" y1="232" x2="136" y2="144" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M436,304 V348 Q436,356 428,356 H144 Q136,356 136,364 V408" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="480" y1="304" x2="480" y2="408" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="216" y1="440" x2="400" y2="440" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="744" y1="440" x2="560" y2="440" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="824" y1="408" x2="824" y2="316" stroke="#2d4f8a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+
+        <!-- Connector labels -->
+        <rect x="488" y="178" width="76" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="526" y="187" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">load_tasks</text>
+        <rect x="608" y="80" width="88" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="652" y="89" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">approve --pack</text>
+        <rect x="632" y="180" width="108" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="686" y="189" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">check · score_trap</text>
+        <rect x="658" y="264" width="60" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="688" y="273" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">score_run</text>
+        <rect x="268" y="244" width="72" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="304" y="253" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">APPEND ROWS</text>
+        <rect x="148" y="182" width="40" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="168" y="191" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">READ</text>
+        <rect x="242" y="336" width="88" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="286" y="345" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">subprocess.run</text>
+        <rect x="488" y="350" width="88" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="532" y="359" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">build_fixture</text>
+        <rect x="270" y="420" width="76" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="308" y="429" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">READ · WRITE</text>
+        <rect x="614" y="420" width="76" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="652" y="429" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">READ · WRITE</text>
+        <rect x="832" y="350" width="48" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="856" y="359" fill="#2d4f8a" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">stdio</text>
+
+        <!-- Nodes -->
+        <rect x="56" y="80" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="56" y="80" width="160" height="64" rx="6" fill="#ffffff" stroke="#12151c" stroke-width="1"/>
+        <rect x="64" y="88" width="28" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.40)" stroke-width="0.8"/>
+        <text x="78" y="97" fill="#12151c" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+        <text x="136" y="116" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Scoreboard and gate</text>
+        <text x="136" y="132" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">scoreboard.py · compare.py</text>
+        <rect x="400" y="80" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="400" y="80" width="160" height="64" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
+        <rect x="408" y="88" width="32" height="12" rx="2" fill="transparent" stroke="rgba(74,80,94,0.50)" stroke-width="0.8"/>
+        <text x="424" y="97" fill="#4a505e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">YAML</text>
+        <text x="480" y="116" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Task files</text>
+        <text x="480" y="132" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">traps · rubrics · packs/</text>
+        <rect x="744" y="80" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="744" y="80" width="160" height="64" rx="6" fill="#ffffff" stroke="#12151c" stroke-width="1"/>
+        <rect x="752" y="88" width="28" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.40)" stroke-width="0.8"/>
+        <text x="766" y="97" fill="#12151c" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+        <text x="824" y="116" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">trapgen.py</text>
+        <text x="824" y="132" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">draft · validate · approve</text>
+        <rect x="56" y="232" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="56" y="232" width="160" height="64" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
+        <rect x="64" y="240" width="36" height="12" rx="2" fill="transparent" stroke="rgba(74,80,94,0.50)" stroke-width="0.8"/>
+        <text x="82" y="249" fill="#4a505e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">JSONL</text>
+        <text x="136" y="268" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Result rows</text>
+        <text x="136" y="284" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">results/&lt;stamp&gt;.jsonl</text>
+        <rect x="392" y="224" width="176" height="80" rx="6" fill="#f2f3f5"/>
+        <rect x="392" y="224" width="176" height="80" rx="6" fill="rgba(184,66,26,0.06)" stroke="#b8421a" stroke-width="1"/>
+        <rect x="400" y="232" width="28" height="12" rx="2" fill="transparent" stroke="rgba(184,66,26,0.50)" stroke-width="0.8"/>
+        <text x="414" y="241" fill="#b8421a" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+        <text x="480" y="268" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">run_evals.py</text>
+        <text x="480" y="284" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">fixtures · run · score</text>
+        <rect x="744" y="252" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="744" y="252" width="160" height="64" rx="6" fill="#ffffff" stroke="#12151c" stroke-width="1"/>
+        <rect x="752" y="260" width="28" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.40)" stroke-width="0.8"/>
+        <text x="766" y="269" fill="#12151c" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MCP</text>
+        <text x="824" y="288" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">trap_evals_mcp.py</text>
+        <text x="824" y="304" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">3 tools over stdio</text>
+        <rect x="56" y="408" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="56" y="408" width="160" height="64" rx="6" fill="rgba(18,21,28,0.03)" stroke="rgba(18,21,28,0.30)" stroke-width="1"/>
+        <rect x="64" y="416" width="36" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.22)" stroke-width="0.8"/>
+        <text x="82" y="425" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+        <text x="136" y="444" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Agent process</text>
+        <text x="136" y="460" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">--agent-cmd template</text>
+        <rect x="400" y="408" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="400" y="408" width="160" height="64" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
+        <rect x="408" y="416" width="28" height="12" rx="2" fill="transparent" stroke="rgba(74,80,94,0.50)" stroke-width="0.8"/>
+        <text x="422" y="425" fill="#4a505e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DIR</text>
+        <text x="480" y="444" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Scratch workdir</text>
+        <text x="480" y="460" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">fixture + agent&#x27;s files</text>
+        <rect x="744" y="408" width="160" height="64" rx="6" fill="#f2f3f5"/>
+        <rect x="744" y="408" width="160" height="64" rx="6" fill="rgba(18,21,28,0.03)" stroke="rgba(18,21,28,0.30)" stroke-width="1"/>
+        <rect x="752" y="416" width="36" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.22)" stroke-width="0.8"/>
+        <text x="770" y="425" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+        <text x="824" y="444" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">MCP client</text>
+        <text x="824" y="460" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">the caller is the subject</text>
+
+        <!-- Legend -->
+        <line x1="40" y1="512" x2="920" y2="512" stroke="rgba(18,21,28,0.10)" stroke-width="0.8"/>
+        <text x="40" y="528" fill="#4a505e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+        <rect x="40" y="540" width="14" height="10" rx="2" fill="rgba(184,66,26,0.06)" stroke="#b8421a" stroke-width="1"/>
+        <text x="60" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Focal</text>
+        <rect x="112" y="540" width="14" height="10" rx="2" fill="#ffffff" stroke="#12151c" stroke-width="1"/>
+        <text x="132" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Harness program</text>
+        <rect x="232" y="540" width="14" height="10" rx="2" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
+        <text x="252" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Files</text>
+        <rect x="304" y="540" width="14" height="10" rx="2" fill="rgba(18,21,28,0.03)" stroke="rgba(18,21,28,0.30)" stroke-width="1"/>
+        <text x="324" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Agent under test</text>
+        <rect x="428" y="540" width="14" height="10" rx="2" fill="rgba(18,21,28,0.02)" stroke="rgba(18,21,28,0.20)" stroke-width="0.8" stroke-dasharray="4,4"/>
+        <text x="448" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Agent boundary</text>
+        <line x1="544" y1="546" x2="572" y2="546" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="580" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Local call or file I/O</text>
+        <line x1="716" y1="546" x2="744" y2="546" stroke="#2d4f8a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="752" y="548" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">MCP tool call</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

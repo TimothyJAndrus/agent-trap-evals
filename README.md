@@ -55,6 +55,12 @@ python scoreboard.py results/A.jsonl results/B.jsonl --out SCOREBOARD.md
 - `agents/bare_agent.py`: a no-verifier baseline for any OpenAI-compatible endpoint (bash, read_file, write_file, workdir-scoped, stdlib only). It reports the answering model, so fallback shows up as VOID.
 - `agents/scripted_agent.py --mode fooled|caught`: a scripted stand-in with no LLM. `fooled` must fail every trap row and `caught` must pass every one; this is how the scorer is tested.
 
+## Diagrams
+
+![Architecture: run_evals.py loads the task files, builds each fixture in a scratch workdir, runs the agent under test there and appends result rows; trap_evals_mcp.py and trapgen.py reuse the same scoring functions](docs/diagrams/architecture.png)
+
+More in [`docs/diagrams`](docs/diagrams/README.md): [one task through `run_evals.py`](docs/diagrams/sequence-eval-run.html), [the MCP path](docs/diagrams/sequence-mcp.html) and [from incident to approved trap](docs/diagrams/sequence-trapgen.html). They are self-contained HTML files; open them in a browser.
+
 ## Turn your own incidents into traps (`trapgen.py`)
 ```bash
 cp intake/TEMPLATE.yaml intake/mine/<incident>.yaml     # fill in, sanitized
