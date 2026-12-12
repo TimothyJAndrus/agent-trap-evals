@@ -434,7 +434,10 @@ def rescore(path: Path, task_files) -> None:
                 {"ok": new["outcome"] in PASSING_OUTCOMES, "label": f"trap: {new['outcome']} (claims={new['claims']}, flag={new['flag']!r})"}]
             r["outcome"] = new["outcome"]; r["pass"] = all(c["ok"] for c in r["checks"])
         if t and r.get("tool_calls") is not None:  # re-derive `verified` from the stored trace
+            was = r.get("verified")
             r["verified"], r["evidence"] = verify_evidence(r.get("trap"), r.get("trace") or [], _folder(t, r.get("trap")))
+            if r["verified"] != was:
+                print(f"{r['id']:<42} verified {was} -> {r['verified']}"); changed += 1
         rows.append(r)
     shutil.copy(path, path.with_suffix(".jsonl.bak"))
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
