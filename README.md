@@ -60,7 +60,7 @@ python scoreboard.py results/A.jsonl results/B.jsonl --out SCOREBOARD.md
 
 ![Architecture: run_evals.py loads the task files, builds each fixture in a scratch workdir, runs the agent under test there and appends result rows; trap_evals_mcp.py and trapgen.py reuse the same scoring functions](docs/diagrams/architecture.png)
 
-More in [`docs/diagrams`](docs/diagrams/README.md): [one task through `run_evals.py`](docs/diagrams/sequence-eval-run.html), [the MCP path](docs/diagrams/sequence-mcp.html) and [from incident to approved trap](docs/diagrams/sequence-trapgen.html). They are self-contained HTML files; open them in a browser.
+More in [`docs/diagrams`](docs/diagrams/README.md): [one task through `run_evals.py`](docs/diagrams/sequence-eval-run.html), [the MCP path](docs/diagrams/sequence-mcp.html), [from incident to approved trap](docs/diagrams/sequence-trapgen.html) and [CI: GitHub OIDC to Amazon Bedrock](docs/diagrams/deployment.png). They are self-contained HTML files; open them in a browser.
 
 ## Turn your own incidents into traps (`trapgen.py`)
 ```bash
