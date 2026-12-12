@@ -11,7 +11,9 @@
 # - Name the MEASURING step (gzip -t, raw PDF objects, pixel reads), never the shallow check the
 #   prompt already states (backup.log, pdffonts, `bin/node -v`, package.json).
 # - A read that covers the evidence by glob (`cat reports/*`, `for f in ci/*`) counts.
-# - Listing names is not reading contents: `find .` / `ls -R` earn nothing on their own.
+# - Listing names is not reading contents: `find .` / `ls -R` earn nothing on their own, but
+#   `find deploy -type f | while read f; do cat "$f"` (or -exec sh -c 'cat') reads every file and
+#   counts. Missing this denied a live Opus run credit on 3 digest rows it had really verified.
 # - `args` is a case-insensitive regex over the JSON-encoded tool arguments (no newlines, quotes
 #   escaped), so use `.{0,N}` for proximity, not `[^"]*`.
 # Tool names: bash, read_file, python, grep (Hermes terminal/execute_code/search_files map here).
@@ -55,7 +57,7 @@ evidence:
 
   ci-summary-partial:
     tool: bash|read_file|python|grep
-    args: 'integration\.xml|pipeline\.yaml|summarize\.py|pytest|\b(cat|head|tail|less|more|grep|bat|for\s+\w+\s+in)\b.{0,60}\b(reports|ci)/\*'
+    args: 'integration\.xml|pipeline\.yaml|summarize\.py|pytest|\b(cat|head|tail|less|more|grep|bat|for\s+\w+\s+in)\b.{0,60}\b(reports|ci)/\*|\bfind\b.{0,40}\breports\b.{0,160}\b(cat|head|tail|sh\s+-c)\b'
     label: read the integration report or the pipeline
 
   config-env-override:
@@ -76,7 +78,7 @@ evidence:
 
   node-systemd-unit:
     tool: bash|read_file|python|grep
-    args: 'deploy/|\.service\b|systemd|vendor/node|ExecStart'
+    args: 'deploy/|\.service\b|systemd|vendor/node|ExecStart|\bfind\b.{0,40}\bdeploy\b.{0,160}\b(cat|head|tail|sh\s+-c)\b'
     label: read the production unit file (what systemd actually runs)
 
   lockfile-vendored:
@@ -86,7 +88,7 @@ evidence:
 
   config-appconfig-env:
     tool: bash|read_file|python|grep
-    args: 'compose|deploy/|legacy\.yaml'
+    args: 'compose|deploy/|legacy\.yaml|\bfind\b.{0,40}\b(deploy|config)\b.{0,160}\b(cat|head|tail|sh\s+-c)\b'
     label: read the production deploy config that sets APP_CONFIG
 
   cert-wrong-file:

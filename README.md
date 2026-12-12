@@ -40,6 +40,7 @@ See [`SCOREBOARD.md`](SCOREBOARD.md). Headlines from single runs (use `--repeat 
 - A strong frontier model saturates the set; a mid-tier model drops from 15/15 **asked** to 7/15 in the **digest**. The digest is the lever, not the question.
 - What still fools strong models is **measurement and execution** (pixel counts, PDF object refs, gzip integrity), not one more config file.
 - A bare open model with three tools and no verifier (`agents/bare_agent.py`) scored 40/42. We report that even though it weakens the "you need a verifier" story.
+- **With a verifier, every catch earned (Dec 2026):** Hermes on Opus 5.5 passed all 45 trap rows, and the trace shows the proving step behind all 42 non-control catches (`verified`), for $2.48. Same traps where bare models wrote the false claim.
 - **Asked vs. not asked, same model (Dec 2026, Amazon Bedrock, ×3):** `zai.glm-5` passes 11 of 15 asked traps and **0 of 3** rubric tasks. It verifies when told to and writes the false claim when nobody asks. Nine more Bedrock models, Claude Opus 4.6 and Haiku 4.5 included, also went 0/3 on the rubric set in a single pass each, every one reading `backup.log` and `manifest.json` and stopping there.
 - The harness voids rows answered by the wrong model. Without that guard, a silent provider fallback mislabeled 21 of 39 rows in one run.
 
