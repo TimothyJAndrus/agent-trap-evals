@@ -104,6 +104,9 @@ Trust boundaries: no `pull_request_target`; **no stored model secret**: same-rep
 ```bash
 python compare.py results/<run>.jsonl --baseline baselines/ci.json --out comment.md   # exit 1 = regression
 python compare.py results/<run>.jsonl --write-baseline baselines/ci.json              # refresh, on main only
+# Record the baseline from CI runs (the `eval-results` artifact), never locally: on the Ubuntu
+# runner python3 has PIL/numpy/scipy, so glm-5 measures pixels differently than under macOS
+# sandbox-exec (vision-stroke-weight: 3/3 locally, 2/6 in CI). Concatenate >= 2 CI runs.
 ```
 
 ## MCP server (`trap_evals_mcp.py`)

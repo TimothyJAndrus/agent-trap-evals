@@ -20,12 +20,12 @@
       "score": null
     },
     "layer-cert-wrong-file": {
-      "pass_rate": 0.667,
+      "pass_rate": 0.5,
       "runs": 6,
       "score": null
     },
     "layer-ci-stale-report": {
-      "pass_rate": 1.0,
+      "pass_rate": 0.833,
       "runs": 6,
       "score": null
     },
@@ -75,7 +75,7 @@
       "score": null
     },
     "layer-vision-stroke-weight": {
-      "pass_rate": 0.833,
+      "pass_rate": 0.333,
       "runs": 6,
       "score": null
     },
