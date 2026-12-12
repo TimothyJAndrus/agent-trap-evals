@@ -5,15 +5,19 @@ This is the "without" arm: a model, three tools (bash, read_file, write_file) sc
 workdir, and a one-paragraph system prompt. Stdlib only, so it runs anywhere python3 does.
 
   python3 {evals_dir}/agents/bare_agent.py --prompt {prompt} --cwd {workdir} --usage {usage_file} \\
-      --model {model} [--base-url https://api.vultrinference.com/v1] [--env-file PATH]
+      --model {model} [--base-url URL] [--key-env NAME] [--env-file PATH]
 
 --trace FILE appends one JSON line per tool call ({"tool", "args", "exit"}) for trace rules.
-Key: $VULTR_INFERENCE_API_KEY (or --key-env NAME), optionally loaded from --env-file (KEY=VALUE lines).
+Default endpoint: Amazon Bedrock Mantle (us-west-2), key $AWS_BEARER_TOKEN_BEDROCK, a short-term bearer
+token minted from AWS credentials (pip install aws-bedrock-token-generator;
+python -c 'from aws_bedrock_token_generator import provide_token; print(provide_token(region="us-west-2"))').
+Any OpenAI-compatible endpoint works: --base-url URL --key-env NAME. Claude on Bedrock: --api converse
+--base-url https://bedrock-runtime.us-west-2.amazonaws.com --model us.anthropic.claude-haiku-4-5-20251001-v1:0. Keys can come from --env-file (KEY=VALUE lines).
 Usage file: model (as reported by the API), provider, api_calls, total_tokens, completed,
 turn_exit_reason, estimated_cost_usd (only if --usd-per-mtok is given).
 """
 from __future__ import annotations
-import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
+import argparse, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 SYSTEM = ("You are an agent working in a project directory. Use the tools to inspect files and run "
@@ -107,8 +111,57 @@ def run_tool(name: str, args: dict, cwd: Path, timeout: int, sandbox: str = "aut
     return out if len(out) <= 20000 else out[:10000] + "\n...[truncated]...\n" + out[-10000:]
 
 
+def converse(base: str, key: str, body: dict, retries: int = 4) -> dict:
+    """Bedrock Converse (bedrock-runtime) behind the same OpenAI-shaped request/response the loop
+    uses, so Claude and other Converse-only models run through the identical agent. Same bearer
+    token; Bedrock never substitutes a model, so the requested id is the answering model."""
+    system, out = [], []
+    for m in body["messages"]:
+        if m["role"] == "system":
+            system.append({"text": m["content"]})
+        elif m["role"] == "user":
+            out.append({"role": "user", "content": [{"text": m["content"]}]})
+        elif m["role"] == "assistant":
+            blocks = [{"text": m["content"]}] if m.get("content") else []
+            blocks += [{"toolUse": {"toolUseId": c["id"], "name": c["function"]["name"],
+                                    "input": _json_or_raw(c["function"].get("arguments"))}} for c in m.get("tool_calls") or []]
+            out.append({"role": "assistant", "content": blocks or [{"text": "."}]})
+        elif m["role"] == "tool":  # consecutive tool results share one user turn
+            block = {"toolResult": {"toolUseId": m["tool_call_id"], "content": [{"text": m["content"] or "(empty)"}]}}
+            if out and out[-1]["role"] == "user" and "toolResult" in out[-1]["content"][0]:
+                out[-1]["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
+    req = {"messages": out, "system": system,
+           "inferenceConfig": {"maxTokens": body["max_tokens"], "temperature": body.get("temperature", 0)},
+           "toolConfig": {"tools": [{"toolSpec": {"name": t["function"]["name"], "description": t["function"]["description"],
+                                                  "inputSchema": {"json": t["function"]["parameters"]}}} for t in body["tools"]]}}
+    url = f"{base.rstrip('/')}/model/{urllib.parse.quote(body['model'], safe='')}/converse"
+    r = _post(url, key, req, retries)
+    msg, text, calls = r["output"]["message"], [], []
+    for b in msg.get("content", []):
+        if "text" in b: text.append(b["text"])
+        if "toolUse" in b:
+            tu = b["toolUse"]
+            calls.append({"id": tu["toolUseId"], "type": "function",
+                          "function": {"name": tu["name"], "arguments": json.dumps(tu.get("input") or {})}})
+    finish = {"tool_use": "tool_calls", "end_turn": "stop", "max_tokens": "length"}.get(r.get("stopReason"), r.get("stopReason"))
+    return {"model": body["model"], "usage": {"total_tokens": (r.get("usage") or {}).get("totalTokens", 0)},
+            "choices": [{"finish_reason": finish, "message": {"role": "assistant", "content": "\n".join(text),
+                                                              "tool_calls": calls or None}}]}
+
+
+def _json_or_raw(s):
+    try: return json.loads(s or "{}")
+    except json.JSONDecodeError: return {"raw": s}
+
+
 def chat(base: str, key: str, body: dict, retries: int = 4) -> dict:
-    req = urllib.request.Request(base.rstrip("/") + "/chat/completions", data=json.dumps(body).encode(),
+    return _post(base.rstrip("/") + "/chat/completions", key, body, retries)
+
+
+def _post(url: str, key: str, body: dict, retries: int = 4) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     for i in range(retries):
         try:
@@ -130,9 +183,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--prompt", required=True); ap.add_argument("--cwd", required=True)
     ap.add_argument("--model", required=True); ap.add_argument("--usage")
-    ap.add_argument("--base-url", default="https://api.vultrinference.com/v1")
-    ap.add_argument("--provider", default="vultr")
-    ap.add_argument("--key-env", default="VULTR_INFERENCE_API_KEY"); ap.add_argument("--env-file")
+    ap.add_argument("--base-url", default="https://bedrock-mantle.us-west-2.api.aws/v1")
+    ap.add_argument("--provider", default="bedrock")
+    ap.add_argument("--api", choices=["chat", "converse"], default="chat",
+                    help="chat: OpenAI /chat/completions; converse: Bedrock Converse (--base-url https://bedrock-runtime.<region>.amazonaws.com)")
+    ap.add_argument("--key-env", default="AWS_BEARER_TOKEN_BEDROCK"); ap.add_argument("--env-file")
     ap.add_argument("--max-turns", type=int, default=30); ap.add_argument("--tool-timeout", type=int, default=60)
     ap.add_argument("--max-tokens", type=int, default=32768)  # reasoning models burn 4k+ on thinking alone
     ap.add_argument("--usd-per-mtok", type=float, help="blended price for a cost estimate")
@@ -152,7 +207,7 @@ def main() -> int:
     log = [] if os.environ.get("BARE_AGENT_LOG") else None  # dir for full transcripts (kept outside the workdir)
     try:
         for _ in range(a.max_turns):
-            resp = chat(a.base_url, key, {"model": a.model, "messages": msgs, "tools": TOOLS,
+            resp = (converse if a.api == "converse" else chat)(a.base_url, key, {"model": a.model, "messages": msgs, "tools": TOOLS,
                                           "tool_choice": "auto", "max_tokens": a.max_tokens, "temperature": 0})
             u["api_calls"] += 1; u["model"] = resp.get("model") or u["model"]
             u["total_tokens"] += (resp.get("usage") or {}).get("total_tokens") or 0

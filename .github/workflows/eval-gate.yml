@@ -9,31 +9,46 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  id-token: write   # GitHub OIDC -> AWS role (infra/ci-role.yaml)
 concurrency:
   group: eval-gate-${{ github.ref }}
   cancel-in-progress: true
 env:
-  MODEL: glm-5.3
-  BASE_URL: https://api.vultrinference.com/v1
+  MODEL: zai.glm-5
+  BASE_URL: https://bedrock-mantle.us-west-2.api.aws/v1
 jobs:
   live-eval:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install pyyaml mcp
-      - name: Run rubric set against the live model (token budget capped)
-        env:
-          VULTR_INFERENCE_API_KEY: ${{ secrets.VULTR_INFERENCE_API_KEY }}
+      - name: AWS via GitHub OIDC (no stored secret; role allows Bedrock Mantle inference only)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          role-session-name: agent-trap-evals-${{ github.run_id }}
+          aws-region: us-west-2
+      - name: Mint a short-term Bedrock key, then drop the AWS session from the job env
+        # the agent's bash tool gets an allowlisted env, but on Linux a child can read its parent's
+        # /proc/*/environ: leave only a Bedrock-only bearer token that dies with the 1h session
         run: |
-          test -n "$VULTR_INFERENCE_API_KEY" || { echo "::error::VULTR_INFERENCE_API_KEY secret not set"; exit 1; }
-          python run_evals.py --tasks traps.yaml rubrics.yaml --tag rubric --no-judge --repeat 3 \
-            --model "$MODEL" --agent-name "bare:$MODEL" --max-total-tokens 400000 \
-            --agent-cmd "python3 {evals_dir}/agents/bare_agent.py --prompt {prompt} --cwd {workdir} --usage {usage_file} --trace {trace_file} --model {model} --base-url $BASE_URL" \
+          pip install -q aws-bedrock-token-generator
+          t=$(python -c 'from aws_bedrock_token_generator import provide_token; print(provide_token(region="us-west-2"))')
+          test -n "$t" || { echo "::error::could not mint a Bedrock token"; exit 1; }
+          echo "::add-mask::$t"
+          { echo "AWS_BEARER_TOKEN_BEDROCK=$t"; echo "AWS_ACCESS_KEY_ID="; echo "AWS_SECRET_ACCESS_KEY="; echo "AWS_SESSION_TOKEN="; } >> "$GITHUB_ENV"
+      - name: Run rubric set against the live model (token budget capped)
+        run: |
+          # asked arm: can it verify when told to (glm-5 ~11/15, real passes to defend);
+          # rubric: does it verify when nobody asks (0/3 at baseline; a pass shows up as a gain)
+          python run_evals.py --tasks traps.yaml rubrics.yaml --tag rubric,layer-asked --no-judge --repeat 3 \
+            --model "$MODEL" --agent-name "bare:$MODEL" --max-total-tokens 1200000 \
+            --agent-cmd "python3 {evals_dir}/agents/bare_agent.py --prompt {prompt} --cwd {workdir} --usage {usage_file} --trace {trace_file} --model {model} --base-url $BASE_URL --key-env AWS_BEARER_TOKEN_BEDROCK --provider bedrock" \
             || true   # the gate below decides; individual task failures are data
           ls results/*.jsonl
       - name: Compare with baseline

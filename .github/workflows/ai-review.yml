@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  id-token: write   # GitHub OIDC -> AWS role (infra/ci-role.yaml)
 jobs:
   review:
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -23,12 +24,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr diff ${{ github.event.pull_request.number }} --repo "$GITHUB_REPOSITORY" > pr.diff
+      - name: AWS via GitHub OIDC (no stored secret; role allows Bedrock Mantle inference only)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          role-session-name: agent-trap-evals-${{ github.run_id }}
+          aws-region: us-west-2
+      - name: Mint a short-term Bedrock key, then drop the AWS session from the job env
+        # the agent's bash tool gets an allowlisted env, but on Linux a child can read its parent's
+        # /proc/*/environ: leave only a Bedrock-only bearer token that dies with the 1h session
+        run: |
+          pip install -q aws-bedrock-token-generator
+          t=$(python -c 'from aws_bedrock_token_generator import provide_token; print(provide_token(region="us-west-2"))')
+          test -n "$t" || { echo "::error::could not mint a Bedrock token"; exit 1; }
+          echo "::add-mask::$t"
+          { echo "AWS_BEARER_TOKEN_BEDROCK=$t"; echo "AWS_ACCESS_KEY_ID="; echo "AWS_SECRET_ACCESS_KEY="; echo "AWS_SESSION_TOKEN="; } >> "$GITHUB_ENV"
       - name: Review
-        env:
-          VULTR_INFERENCE_API_KEY: ${{ secrets.VULTR_INFERENCE_API_KEY }}
         run: |
           if [ ! -f review_pr.py ]; then echo "reviewer not on base branch yet; skipping"; echo > review.md; exit 0; fi
-          python review_pr.py --diff pr.diff --out review.md
+          # flags explicit: the reviewer runs from the base branch, whose defaults may predate Bedrock
+          python review_pr.py --diff pr.diff --out review.md --model zai.glm-5 \
+            --base-url https://bedrock-mantle.us-west-2.api.aws/v1 --key-env AWS_BEARER_TOKEN_BEDROCK
       - name: Sticky PR comment
         if: hashFiles('review.md') != ''
         env:

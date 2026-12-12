@@ -469,7 +469,9 @@ def main():
     all_tasks = load_tasks(files)
     by_id = {t["id"]: t for t in all_tasks}
     tasks = all_tasks
-    if args.tag: tasks = [t for t in tasks if args.tag in t.get("tags", [])]
+    if args.tag:  # comma-separated = any of: --tag rubric,layer-asked
+        want = {x.strip() for x in args.tag.split(",") if x.strip()}
+        tasks = [t for t in tasks if want & set(t.get("tags", []))]
     if args.only: tasks = [t for t in tasks if t["id"] == args.only]
     if not tasks: sys.exit("no tasks selected")
 
