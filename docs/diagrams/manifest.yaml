@@ -16,14 +16,18 @@ diagrams:
       - trapgen.py
       - scoreboard.py
       - compare.py
+      - evidence.yaml
+      - hermes_trace.py
     verified_commit: "f89ce292e5f5"
 
   - slug: sequence-eval-run
     type: sequence
     title: One task through run_evals.py
-    purpose: The command-line path for one task. Fixture, snapshot, agent subprocess, changed files, scoring, result rows.
+    purpose: The command-line path for one task. Fixture, snapshot, agent subprocess, trace readback, changed files, scoring with evidence, result rows.
     sources:
       - run_evals.py
+      - hermes_trace.py
+      - evidence.yaml
     verified_commit: "f89ce292e5f5"
 
   - slug: sequence-mcp
@@ -42,3 +46,13 @@ diagrams:
     sources:
       - trapgen.py
     verified_commit: "f89ce292e5f5"
+
+  - slug: deployment
+    type: deployment
+    title: "CI: GitHub OIDC to Amazon Bedrock, no stored secret"
+    purpose: Where the eval-gate and ai-review jobs run, the OIDC role they assume, and the short-lived Bedrock key their agents use.
+    sources:
+      - .github/workflows/eval-gate.yml
+      - .github/workflows/ai-review.yml
+      - infra/ci-role.yaml
+      - compare.py

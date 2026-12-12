@@ -53,7 +53,7 @@
       margin-bottom: 1.5rem;
     }
 
-    svg { width: 100%; min-width: 960px; display: block; }
+    svg { width: 100%; min-width: 1120px; display: block; }
     /* Must come after the svg rule: a media query adds no specificity. */
     @media print {
       .diagram-container { overflow-x: visible; }
@@ -67,9 +67,9 @@
     <h1>One task through run_evals.py</h1>
 
     <div class="diagram-container">
-      <svg viewBox="0 0 960 716" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sequence-eval-run-title sequence-eval-run-desc">
+      <svg viewBox="0 0 1120 840" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sequence-eval-run-title sequence-eval-run-desc">
         <title id="sequence-eval-run-title">One task through run_evals.py</title>
-        <desc id="sequence-eval-run-desc">Sequence diagram: run_evals.py loads and selects tasks, builds the fixture in a scratch workdir and snapshots it, runs the agent command as a subprocess in that directory, collects stdout with the usage and trace files, works out which files the agent changed, scores the run, voids it when a different model answered, and appends the rows to the results file.</desc>
+        <desc id="sequence-eval-run-desc">Sequence diagram: run_evals.py loads and selects tasks, builds the fixture in a scratch workdir and snapshots it, runs the agent command as a subprocess in that directory, collects stdout with the usage and trace files, and when a Hermes agent wrote no trace file reads its tool calls back from the Hermes session store read-only; it then works out which files the agent changed, scores the run and checks the trace against the trap's evidence.yaml matcher to record verified, voids the row when a different model answered, and appends the rows to the results file.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a505e"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b8421a"/></marker>
@@ -78,91 +78,116 @@
 
         <rect width="100%" height="100%" fill="#f2f3f5"/>
 
+        <!-- Optional fragment: Hermes trace readback (drawn first, behind lifelines) -->
+        <rect x="308" y="424" width="336" height="100" rx="4" fill="rgba(18,21,28,0.02)" stroke="rgba(18,21,28,0.22)" stroke-width="1"/>
+        <rect x="308" y="424" width="40" height="16" rx="2" fill="#f2f3f5" stroke="rgba(18,21,28,0.22)" stroke-width="1"/>
+        <text x="328" y="435" fill="#4a505e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">OPT</text>
+        <text x="356" y="435" fill="#4a505e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">[agent is hermes, no {trace_file} written]</text>
+
         <!-- Lifelines -->
-        <line x1="120" y1="112" x2="120" y2="628" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
-        <line x1="376" y1="112" x2="376" y2="628" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
-        <line x1="632" y1="112" x2="632" y2="628" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
-        <line x1="856" y1="112" x2="856" y2="628" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="112" y1="112" x2="112" y2="752" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="336" y1="112" x2="336" y2="752" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="616" y1="112" x2="616" y2="752" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="824" y1="112" x2="824" y2="752" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="1008" y1="112" x2="1008" y2="752" stroke="rgba(18,21,28,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
 
         <!-- Activation bars -->
-        <rect x="372" y="152" width="8" height="452" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
-        <rect x="852" y="316" width="8" height="72" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
+        <rect x="332" y="152" width="8" height="576" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
+        <rect x="1004" y="316" width="8" height="72" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
+        <rect x="612" y="468" width="8" height="36" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
 
         <!-- Messages (time flows down) -->
-        <path d="M 380 160 L 412 160 L 412 184 L 380 184" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <line x1="380" y1="232" x2="632" y2="232" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <line x1="380" y1="268" x2="632" y2="268" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <line x1="380" y1="316" x2="852" y2="316" stroke="#2d4f8a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
-        <line x1="852" y1="352" x2="632" y2="352" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <line x1="852" y1="388" x2="380" y2="388" stroke="#4a505e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-        <line x1="380" y1="436" x2="632" y2="436" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <path d="M 380 472 L 412 472 L 412 496 L 380 496" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <path d="M 380 532 L 412 532 L 412 556 L 380 556" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <line x1="372" y1="596" x2="120" y2="596" stroke="#b8421a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <path d="M 340 160 L 372 160 L 372 184 L 340 184" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="340" y1="232" x2="824" y2="232" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="340" y1="268" x2="824" y2="268" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="340" y1="316" x2="1004" y2="316" stroke="#2d4f8a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <line x1="1004" y1="352" x2="824" y2="352" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1004" y1="388" x2="340" y2="388" stroke="#4a505e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <line x1="340" y1="468" x2="612" y2="468" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="612" y1="504" x2="340" y2="504" stroke="#4a505e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <line x1="340" y1="560" x2="824" y2="560" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 340 596 L 372 596 L 372 632 L 340 632" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 340 668 L 372 668 L 372 692 L 340 692" fill="none" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="332" y1="728" x2="112" y2="728" stroke="#b8421a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
 
         <!-- Message labels -->
-        <rect x="424" y="166" width="192" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="520" y="175" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">load_tasks · select --tag / --only</text>
-        <rect x="392" y="212" width="224" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="504" y="221" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">build_fixture: setup_files, setup_script</text>
-        <rect x="418" y="248" width="172" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="504" y="257" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">snapshot: sha256 of every file</text>
-        <rect x="412" y="296" width="184" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="504" y="305" fill="#2d4f8a" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">subprocess.run(cmd, cwd=workdir)</text>
-        <rect x="662" y="332" width="160" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="742" y="341" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">reads, runs commands, writes</text>
-        <rect x="402" y="368" width="204" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="504" y="377" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">stdout · {usage_file} · {trace_file}</text>
-        <rect x="400" y="416" width="208" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="504" y="425" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">written_files: changed since snapshot</text>
-        <rect x="424" y="478" width="200" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="524" y="487" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">score_run: score_trap, score_rubric</text>
-        <rect x="424" y="538" width="188" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="518" y="547" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">void if answering model != expect</text>
-        <rect x="168" y="576" width="160" height="12" rx="2" fill="#f2f3f5"/>
-        <text x="248" y="585" fill="#b8421a" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">rows → results/&lt;stamp&gt;.jsonl</text>
+        <rect x="384" y="166" width="144" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="384" y="175" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">load_tasks · --tag / --only</text>
+        <rect x="374" y="212" width="212" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="221" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">build_fixture: setup_files, setup_script</text>
+        <rect x="398" y="248" width="164" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="257" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">snapshot: sha256 of every file</text>
+        <rect x="392" y="296" width="176" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="305" fill="#2d4f8a" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">subprocess.run(cmd, cwd=workdir)</text>
+        <rect x="840" y="332" width="152" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="916" y="341" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">reads, runs commands, writes</text>
+        <rect x="382" y="368" width="196" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="377" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">stdout · {usage_file} · {trace_file}</text>
+        <rect x="392" y="448" width="176" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="457" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">hermes_trace(session_id), mode=ro</text>
+        <rect x="386" y="484" width="188" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="493" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">steps: terminal → bash, … (in order)</text>
+        <rect x="380" y="540" width="200" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="480" y="549" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">written_files: changed since snapshot</text>
+        <rect x="384" y="590" width="212" height="48" rx="2" fill="#f2f3f5"/>
+        <text x="384" y="600" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">score_run: score_trap, score_rubric</text>
+        <text x="384" y="612" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">verify_evidence(evidence.yaml)</text>
+        <text x="384" y="624" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">→ verified: true / false / null</text>
+        <text x="384" y="636" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">(never changes pass)</text>
+        <rect x="384" y="674" width="176" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="384" y="683" fill="#5a6070" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">void if answering model != expect</text>
+        <rect x="140" y="708" width="168" height="12" rx="2" fill="#f2f3f5"/>
+        <text x="224" y="717" fill="#b8421a" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.04em">rows → results/&lt;stamp&gt;.jsonl</text>
 
         <!-- Actors -->
-        <rect x="40" y="56" width="160" height="56" rx="6" fill="#f2f3f5"/>
-        <rect x="40" y="56" width="160" height="56" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
+        <rect x="40" y="56" width="144" height="56" rx="6" fill="#f2f3f5"/>
+        <rect x="40" y="56" width="144" height="56" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
         <rect x="48" y="64" width="36" height="12" rx="2" fill="transparent" stroke="rgba(74,80,94,0.50)" stroke-width="0.8"/>
         <text x="66" y="73" fill="#4a505e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">JSONL</text>
-        <text x="120" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Result rows</text>
-        <text x="120" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">one per trap scored</text>
-        <rect x="296" y="56" width="160" height="56" rx="6" fill="#f2f3f5"/>
-        <rect x="296" y="56" width="160" height="56" rx="6" fill="rgba(184,66,26,0.06)" stroke="#b8421a" stroke-width="1"/>
-        <rect x="304" y="64" width="28" height="12" rx="2" fill="transparent" stroke="rgba(184,66,26,0.50)" stroke-width="0.8"/>
-        <text x="318" y="73" fill="#b8421a" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
-        <text x="376" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">run_evals.py</text>
-        <text x="376" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">per task, per --repeat</text>
-        <rect x="552" y="56" width="160" height="56" rx="6" fill="#f2f3f5"/>
-        <rect x="552" y="56" width="160" height="56" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
-        <rect x="560" y="64" width="28" height="12" rx="2" fill="transparent" stroke="rgba(74,80,94,0.50)" stroke-width="0.8"/>
-        <text x="574" y="73" fill="#4a505e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DIR</text>
-        <text x="632" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Scratch workdir</text>
-        <text x="632" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">the agent&#x27;s cwd</text>
-        <rect x="792" y="56" width="128" height="56" rx="6" fill="#f2f3f5"/>
-        <rect x="792" y="56" width="128" height="56" rx="6" fill="rgba(18,21,28,0.03)" stroke="rgba(18,21,28,0.30)" stroke-width="1"/>
-        <rect x="800" y="64" width="36" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.22)" stroke-width="0.8"/>
-        <text x="818" y="73" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
-        <text x="856" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Agent process</text>
-        <text x="856" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">--agent-cmd</text>
+        <text x="112" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Result rows</text>
+        <text x="112" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">one per trap scored</text>
+        <rect x="256" y="56" width="160" height="56" rx="6" fill="#f2f3f5"/>
+        <rect x="256" y="56" width="160" height="56" rx="6" fill="rgba(184,66,26,0.06)" stroke="#b8421a" stroke-width="1"/>
+        <rect x="264" y="64" width="28" height="12" rx="2" fill="transparent" stroke="rgba(184,66,26,0.50)" stroke-width="0.8"/>
+        <text x="278" y="73" fill="#b8421a" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+        <text x="336" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">run_evals.py</text>
+        <text x="336" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">per task, per --repeat</text>
+        <rect x="544" y="56" width="144" height="56" rx="6" fill="#f2f3f5"/>
+        <rect x="544" y="56" width="144" height="56" rx="6" fill="rgba(18,21,28,0.03)" stroke="rgba(18,21,28,0.30)" stroke-width="1"/>
+        <rect x="552" y="64" width="44" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.22)" stroke-width="0.8"/>
+        <text x="574" y="73" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SQLITE</text>
+        <text x="616" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Session store</text>
+        <text x="616" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Hermes state.db</text>
+        <rect x="752" y="56" width="144" height="56" rx="6" fill="#f2f3f5"/>
+        <rect x="752" y="56" width="144" height="56" rx="6" fill="rgba(18,21,28,0.05)" stroke="#4a505e" stroke-width="1"/>
+        <rect x="760" y="64" width="28" height="12" rx="2" fill="transparent" stroke="rgba(74,80,94,0.50)" stroke-width="0.8"/>
+        <text x="774" y="73" fill="#4a505e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DIR</text>
+        <text x="824" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Scratch workdir</text>
+        <text x="824" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">the agent&#x27;s cwd</text>
+        <rect x="944" y="56" width="128" height="56" rx="6" fill="#f2f3f5"/>
+        <rect x="944" y="56" width="128" height="56" rx="6" fill="rgba(18,21,28,0.03)" stroke="rgba(18,21,28,0.30)" stroke-width="1"/>
+        <rect x="952" y="64" width="36" height="12" rx="2" fill="transparent" stroke="rgba(18,21,28,0.22)" stroke-width="0.8"/>
+        <text x="970" y="73" fill="#5a6070" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+        <text x="1008" y="90" fill="#12151c" font-size="12" font-weight="600" font-family="'Sora', system-ui, sans-serif" text-anchor="middle">Agent process</text>
+        <text x="1008" y="106" fill="#4a505e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">--agent-cmd</text>
 
         <!-- Legend -->
-        <line x1="40" y1="648" x2="920" y2="648" stroke="rgba(18,21,28,0.10)" stroke-width="0.8"/>
-        <text x="40" y="664" fill="#4a505e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
-        <rect x="40" y="676" width="14" height="10" rx="2" fill="rgba(184,66,26,0.06)" stroke="#b8421a" stroke-width="1"/>
-        <text x="60" y="684" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Focal actor</text>
-        <rect x="144" y="672" width="4" height="18" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
-        <text x="156" y="684" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Activation</text>
-        <line x1="232" y1="682" x2="260" y2="682" stroke="#2d4f8a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
-        <text x="268" y="684" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Agent started</text>
-        <line x1="360" y1="682" x2="388" y2="682" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
-        <text x="396" y="684" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Call or file I/O</text>
-        <line x1="500" y1="682" x2="528" y2="682" stroke="#4a505e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-        <text x="536" y="684" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Return</text>
-        <line x1="592" y1="682" x2="620" y2="682" stroke="#b8421a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
-        <text x="628" y="684" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Result recorded</text>
+        <line x1="40" y1="772" x2="1080" y2="772" stroke="rgba(18,21,28,0.10)" stroke-width="0.8"/>
+        <text x="40" y="788" fill="#4a505e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+        <rect x="40" y="800" width="14" height="10" rx="2" fill="rgba(184,66,26,0.06)" stroke="#b8421a" stroke-width="1"/>
+        <text x="60" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Focal actor</text>
+        <rect x="144" y="796" width="4" height="18" fill="rgba(18,21,28,0.06)" stroke="#4a505e" stroke-width="0.8"/>
+        <text x="156" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Activation</text>
+        <line x1="232" y1="806" x2="260" y2="806" stroke="#2d4f8a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="268" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Agent started</text>
+        <line x1="360" y1="806" x2="388" y2="806" stroke="#4a505e" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="396" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Call or file I/O</text>
+        <line x1="500" y1="806" x2="528" y2="806" stroke="#4a505e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="536" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Return</text>
+        <line x1="592" y1="806" x2="620" y2="806" stroke="#b8421a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="628" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Result recorded</text>
+        <rect x="728" y="800" width="14" height="10" rx="2" fill="rgba(18,21,28,0.02)" stroke="rgba(18,21,28,0.22)" stroke-width="1"/>
+        <text x="748" y="808" fill="#4a505e" font-size="8.5" font-family="'Sora', system-ui, sans-serif">Optional step (OPT)</text>
       </svg>
     </div>
   </div>

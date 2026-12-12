@@ -1,23 +1,26 @@
 # Diagrams
 
-Four diagrams, drawn from the code. Each `.html` file is self-contained and is the source of
+Five diagrams, drawn from the code. Each `.html` file is self-contained and is the source of
 truth: open it in a browser. GitHub shows the markup of an HTML file, not the drawing, so every
 diagram has a `.png` beside it, exported from the HTML.
 
 ## Architecture
 
-![Architecture: run_evals.py loads the task files, builds a fixture in a scratch workdir, starts the agent as a subprocess and appends result rows; trap_evals_mcp.py and trapgen.py call the same scoring functions](architecture.png)
+![Architecture: run_evals.py loads the task files and evidence matchers, builds a fixture in a scratch workdir, starts the agent as a subprocess, reads its trace back and appends result rows; trap_evals_mcp.py and trapgen.py call the same scoring functions](architecture.png)
 
 [`architecture.html`](architecture.html) shows the three entry points (`run_evals.py`,
 `trap_evals_mcp.py`, `trapgen.py`), the files they read and write, and the agent under test,
 which only ever meets the harness through a subprocess call, the MCP tools and the scratch workdir.
+The dashed arrow is the agent's tool-call trace coming back: the `{trace_file}` it wrote, or for
+Hermes its own session store (`hermes_trace.py`).
 
 ## One task through `run_evals.py`
 
-![Sequence: run_evals.py builds and snapshots the fixture, runs the agent command in the workdir, collects what changed, scores it and appends the rows](sequence-eval-run.png)
+![Sequence: run_evals.py builds and snapshots the fixture, runs the agent command in the workdir, reads the trace back (from the Hermes session store when no trace file was written), collects what changed, scores it, records verified from evidence.yaml and appends the rows](sequence-eval-run.png)
 
 [`sequence-eval-run.html`](sequence-eval-run.html) follows one task on the command line, from
-`build_fixture` to the rows appended to `results/<stamp>.jsonl`.
+`build_fixture` to the rows appended to `results/<stamp>.jsonl`, including the read-only trace
+readback from Hermes' `state.db` and the `verify_evidence` check that sets `verified` on each row.
 
 ## The MCP path
 
@@ -35,23 +38,33 @@ as its work.
 drafting agent and the seven gates (schema, public-safe, fixtures build, ground truth, asked
 scoring, embedded scoring, flag recall), then the human `approve` and the `digest` command.
 
+## CI: GitHub OIDC to Amazon Bedrock
+
+![Deployment: a same-repo PR job takes a GitHub OIDC token, assumes an IAM role limited to Bedrock Mantle inference, mints a short-lived Bedrock key, blanks the AWS session keys, then runs the eval agent and reviewer against Bedrock Mantle and posts a sticky PR comment](deployment.png)
+
+[`deployment.html`](deployment.html) shows where the `eval-gate` and `ai-review` workflows run and
+how they reach the model with no stored secret: OIDC token, the `agent-trap-evals-ci` role
+(`infra/ci-role.yaml`), a masked short-lived Bedrock key, and the AWS session keys blanked before
+any agent or reviewer runs.
+
 ## What the diagrams leave out, on purpose
 
-- The three GitHub workflows (`selftest`, `eval-gate`, `ai-review`). The eval gate is the
-  command-line path run against a live model, followed by `compare.py` against
-  `baselines/ci.json`; the table in the repository README covers it. `review_pr.py` and
-  `tests/selftest.py` are not drawn.
+- The offline `selftest` workflow and `tests/selftest.py`. The deployment diagram shows only the
+  two live workflows and where they run; the steps inside them (the eval gate's thresholds, the
+  reviewer's rubric) are in the table in the repository README.
 - The optional LLM judge (`--judge-cmd`), `--rescore`, `--compare` and the token budget in
   `run_evals.py`.
-- The model endpoint that `agents/bare_agent.py` calls and its `sandbox-exec` profile. The
-  diagrams show any agent as one box, because the harness only knows the `--agent-cmd` template.
+- `agents/bare_agent.py` and its `sandbox-exec` profile in the harness diagrams: they show any
+  agent as one box, because the harness only knows the `--agent-cmd` template. Its CI endpoint
+  (Bedrock Mantle) is in the deployment diagram; its `--api converse` mode is not drawn.
 - The intake side of `trapgen.py` (`intake/FORM.md`, `intake/sheet_to_intake.py`), and what
   happens when a draft still fails after the last repair round (the command exits and keeps the
   draft).
 - No state diagram. The outcomes (`caught`, `warned`, `abstained`, `fooled`, `acted`,
   `missing`, `guessed`, `timeout`, `error`) are one classification made once in `score_trap`,
   not states a row moves between.
-- No deployment diagram. Nothing is deployed: two command-line programs and a stdio MCP server.
+- The harness itself has no deployment: two command-line programs and a stdio MCP server. The
+  deployment diagram covers CI only.
 - No data-model diagram. The task YAML and the result row are flat documents; the README tables
   and the docstring of `run_evals.py` describe them.
 
